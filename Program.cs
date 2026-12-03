@@ -18,6 +18,7 @@ using System.Net.Sockets;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace ElectronModLoader;
 
@@ -73,6 +74,11 @@ internal static class Program
     {
       Console.Error.WriteLine( $"Couldnt prepare mods: {error.Message}" );
       return 1;
+    }
+
+    if ( options.WebView2Root is not null )
+    {
+      return InstallWebView2( options.WebView2Root, payload );
     }
 
     Process? game = null;
@@ -248,6 +254,57 @@ internal static class Program
     listener.Stop();
 
     return port;
+  }
+
+  private static int InstallWebView2(string rootPath, string payload)
+  {
+    var root = Path.GetFullPath( rootPath );
+    
+    var webRoot = File.Exists( Path.Combine( root, "index.html" ) ) ? root : Path.Combine( root, "www" );
+
+    var indexPath = Path.Combine( webRoot, "index.html" );
+
+    if ( !File.Exists( indexPath ) )
+    {
+      Console.Error.WriteLine( $"WebView2 index.html not found under: {root}" );
+      return 1;
+    }
+
+    var backupPath = indexPath + ".electronmodloader.bak";
+    var loaderName = "electron-mod-loader.js";
+    var loaderPath = Path.Combine( webRoot, loaderName );
+    var scriptTag = $"<script src=\"{loaderName}\"></script>";
+
+    if ( !File.Exists( backupPath ) )
+    {
+      File.Copy( indexPath, backupPath );
+    }
+
+    File.WriteAllText( loaderPath, payload, new UTF8Encoding( false ) );
+
+    var html = File.ReadAllText( indexPath, Encoding.UTF8 );
+
+    html = Regex.Replace(
+      html,
+      """\s*<script\s+[^>]*src\s*=\s*['"]electron-mod-loader\.js['"][^>]*>\s*</script>\s*""",
+      Environment.NewLine,
+      RegexOptions.IgnoreCase
+    );
+
+    var body = html.LastIndexOf( "</body>", StringComparison.OrdinalIgnoreCase );
+
+    if ( body < 0 )
+    {
+      Console.Error.WriteLine( "Could not find </body> in WebView2 index.html" );
+      return 1;
+    }
+
+    html = html.Insert( body, scriptTag + Environment.NewLine );
+    File.WriteAllText( indexPath, html, new UTF8Encoding( false ) );
+
+    Console.WriteLine( $"Installed static WebView2 payload: {loaderPath}" );
+    Console.WriteLine( $"Original index backup: {backupPath}" );
+    return 0;
   }
 
   private static string BuildPayload(string modsDirectory)

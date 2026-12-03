@@ -12,6 +12,13 @@ With the taget not launched, run:
 
 **F1** opens the mod menu. By default, the loader uses the `mods` dir.
 
+Native WebView2 hosts may not expose the CDP when passed Electron command-line arguments.
+For an unpacked export with `www/index.html`, install the same framework and mods as a static script instead:
+
+```powershell
+.\ElectronModLoader.exe --install-webview2 "path\to\target.exe" --mods ".\mods"
+```
+
 ## Write a mod
 TODO
 ```js

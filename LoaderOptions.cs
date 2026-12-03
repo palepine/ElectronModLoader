@@ -23,6 +23,7 @@ internal sealed class LoaderOptions
   public int? Port { get; private set; }
 
   public int? AttachPort { get; private set; }
+  public string? WebView2Root { get; private set; }
   public bool ShowHelp { get; private set; }
   public List<string> GameArguments { get; } = [];
 
@@ -56,6 +57,10 @@ internal sealed class LoaderOptions
         result.AttachPort = ParsePort( RequireValue( args, ref index, argument ), argument );
         break;
 
+      case "--install-webview2":
+        result.WebView2Root = RequireValue( args, ref index, argument );
+        break;
+
       case "--":
         result.GameArguments.AddRange( args[ (index + 1).. ] );
         index = args.Length;
@@ -76,14 +81,16 @@ internal sealed class LoaderOptions
 
     }
 
-    if ( !result.ShowHelp && result.AttachPort is null && string.IsNullOrWhiteSpace( result.GamePath ) )
+    if ( !result.ShowHelp && result.AttachPort is null && result.WebView2Root is null && string.IsNullOrWhiteSpace( result.GamePath ) )
     {
-      throw new ArgumentException( "Provide a exe with --game or use --attach PORT");
+      throw new ArgumentException( "Provide an exe with --game, use --attach PORT, or use --install-webview2 PATH");
     }
 
-    if ( result.AttachPort is not null && result.GamePath is not null )
+    var modes = (result.AttachPort is not null ? 1 : 0) + (result.GamePath is not null ? 1 : 0) + (result.WebView2Root is not null ? 1 : 0);
+
+    if ( modes > 1 )
     {
-      throw new ArgumentException( "--attach and --game dont combine");
+      throw new ArgumentException( "--game, --attach, and --install-webview2 are mutually exclusive");
     }
 
     return result;
@@ -98,13 +105,15 @@ internal sealed class LoaderOptions
         ElectronModLoader.exe --game <game.exe> [--mods <directory>] [--port <port>] [-- <game args>]
         ElectronModLoader.exe <game.exe> [--mods <directory>]
         ElectronModLoader.exe --attach <port> [--mods <directory>]
+        ElectronModLoader.exe --install-webview2 <game-root-or-www> [--mods <directory>]
 
       Options:
-        -g, --game PATH    Electron executable to launch
-        -m, --mods PATH    Directory containing .js mods (default: beside the loader)
-        -p, --port PORT    Fixed local CDP port (default: choose a free port)
-            --attach PORT  Attach to an app already launched with --remote-debugging-port
-        -h, --help         Show this help
+        -g, --game PATH                 Electron executable to launch
+        -m, --mods PATH                 Directory containing .js mods (default: beside the loader)
+        -p, --port PORT                 Fixed local CDP port (default: choose a free port)
+            --attach PORT               Attach to an app already launched with --remote-debugging-port
+            --install-webview2 PATH     Install a static loader in an unpacked WebView2 www directory
+        -h, --help                      Show this help
 
       Files beginning with '_' are ignored. The in-game menu hotkey is F1
       """);
